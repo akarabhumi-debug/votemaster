@@ -161,8 +161,8 @@ async function main() {
   });
   assert(forbiddenSettingsRes.status === 403, 'Regular user must get 403 on room settings');
 
-  // Guardrail checks: self-vote blocked, 4 picks blocked
-  const [selfVoteRes, overQuotaRes] = await Promise.all([
+  // Guardrail checks: self-vote blocked, 4 picks blocked, duplicate scores blocked, missing score blocked
+  const [selfVoteRes, overQuotaRes, dupScoreRes, nullScoreRes] = await Promise.all([
     timedFetch('/api/votes', {
       method: 'PUT',
       headers: authHeaders(users[0]),
@@ -180,17 +180,36 @@ async function main() {
         ],
       }),
     }),
+    timedFetch('/api/votes', {
+      method: 'PUT',
+      headers: authHeaders(users[2]),
+      body: JSON.stringify({
+        picks: [
+          { candidate_id: rm.participantId, score: 5 },
+          { candidate_id: users[0].participantId, score: 5 },
+        ],
+      }),
+    }),
+    timedFetch('/api/votes', {
+      method: 'PUT',
+      headers: authHeaders(users[3]),
+      body: JSON.stringify({
+        picks: [{ candidate_id: rm.participantId, score: null }],
+      }),
+    }),
   ]);
   assert(selfVoteRes.status === 400, `Self-vote should be 400, got ${selfVoteRes.status}`);
   assert(overQuotaRes.status === 400, `>3 picks should be 400, got ${overQuotaRes.status}`);
+  assert(dupScoreRes.status === 400, `Duplicate score should be 400, got ${dupScoreRes.status}`);
+  assert(nullScoreRes.status === 400, `Missing score should be 400, got ${nullScoreRes.status}`);
 
-  // Build weighted realistic ballots (3 picks each, 1–5 stars, no self-vote)
-  // Intentionally concentrate top favorites so we see rich scores & realistic ties
+  // Build weighted realistic ballots (3 picks each, 3 DISTINCT scores from 1..5, no self-vote)
   const favoritesPool = [rm, users[0], users[1], users[2], users[3], users[4], users[5]];
   const ballotsByVoter = new Map();
 
   for (const voter of all31) {
     const picked = new Set();
+    const availableScores = [1, 2, 3, 4, 5];
     const picks = [];
 
     // Pick 1-2 from favoritesPool + rest from all31 (never self)
@@ -201,7 +220,8 @@ async function main() {
       if (candidate.participantId === voter.participantId) continue;
       if (picked.has(candidate.participantId)) continue;
       picked.add(candidate.participantId);
-      const score = Math.floor(rng() * 5) + 1; // 1..5 stars
+      const scoreIdx = Math.floor(rng() * availableScores.length);
+      const [score] = availableScores.splice(scoreIdx, 1);
       picks.push({ candidate_id: candidate.participantId, score });
     }
     ballotsByVoter.set(voter.participantId, picks);
@@ -223,7 +243,7 @@ async function main() {
   }
 
   console.log('  ✓ บันทึกโพยโหวตพร้อมกันสำเร็จ 31/31 คน (รวม 93 โหวต)');
-  console.log('  ✓ บล็อกโหวตตัวเอง (400), บล็อกเลือกเกิน 3 คน (400), บล็อก user แก้ตั้งค่าห้อง (403)');
+  console.log('  ✓ บล็อกคะแนนซ้ำ (400), ไม่เลือกคะแนน (400), โหวตตัวเอง (400), เลือกเกิน 3 คน (400), แก้ตั้งค่า (403)');
   console.log('  ✓ Vote Latency:', summarizeLatency(voteLatencies));
 
   // ---------------------------------------------------------------------------

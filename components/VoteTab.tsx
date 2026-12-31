@@ -13,13 +13,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { ParticipantItem, PublicRoomState, VotePick } from '@/types';
+import type { DraftVotePick, ParticipantItem, PublicRoomState } from '@/types';
 
 interface VoteTabProps {
   room: PublicRoomState;
   myId: string;
   participants: ParticipantItem[];
-  draftPicks: VotePick[];
+  draftPicks: DraftVotePick[];
   hasUnsavedChanges: boolean;
   hasSavedVotes: boolean;
   saving: boolean;
@@ -51,6 +51,7 @@ export default function VoteTab({
 }: VoteTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const isClosed = room.status !== 'OPEN';
+  const hasUnscoredPick = draftPicks.some((p) => p.score === null);
 
   const participantMap = useMemo(() => {
     const map = new Map<string, ParticipantItem>();
@@ -94,7 +95,7 @@ export default function VoteTab({
               โพยของฉัน ({draftPicks.length}/{MAX_PICKS})
             </h2>
             <p className="text-xs font-medium text-slate-500">
-              เลือกได้สูงสุด 3 คน พร้อมให้คะแนน 1–5 ดาวต่อคน
+              เลือกได้สูงสุด 3 คน ให้คะแนน 1–5 ดาว (ห้ามให้คะแนนเท่ากัน)
             </p>
           </div>
 
@@ -132,7 +133,11 @@ export default function VoteTab({
             return (
               <div
                 key={pick.candidate_id}
-                className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5 transition"
+                className={`rounded-2xl border p-3.5 transition ${
+                  pick.score === null
+                    ? 'border-amber-200 bg-amber-50/40'
+                    : 'border-indigo-100 bg-indigo-50/40'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -154,9 +159,15 @@ export default function VoteTab({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-semibold text-amber-600">
-                        ให้คะแนน {pick.score} / 5 ดาว
-                      </p>
+                      {pick.score === null ? (
+                        <p className="text-xs font-semibold text-amber-700">
+                          กรุณาเลือกคะแนน 1–5 ดาว
+                        </p>
+                      ) : (
+                        <p className="text-xs font-semibold text-amber-600">
+                          ให้คะแนน {pick.score} / 5 ดาว
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -171,34 +182,53 @@ export default function VoteTab({
                   </button>
                 </div>
 
-                {/* 1-5 Star Tap Buttons (>= 44px touch targets) */}
+                {/* 1-5 Star Tap Buttons (>= 44px touch targets, unique score per ballot) */}
                 <div
                   role="radiogroup"
                   aria-label={`ให้คะแนน ${candidate.name}`}
                   className="mt-2.5 grid grid-cols-5 gap-1.5"
                 >
                   {[1, 2, 3, 4, 5].map((starValue) => {
-                    const active = starValue <= pick.score;
+                    const isSelected = pick.score === starValue;
+                    const takenByOther = draftPicks.some(
+                      (other) =>
+                        other.candidate_id !== pick.candidate_id &&
+                        other.score === starValue
+                    );
+
                     return (
                       <button
                         key={starValue}
                         type="button"
                         role="radio"
-                        aria-checked={pick.score === starValue}
-                        aria-label={`${starValue} ดาว`}
-                        disabled={isClosed}
+                        aria-checked={isSelected}
+                        aria-label={
+                          takenByOther
+                            ? `${starValue} ดาว (ใช้กับคนอื่นแล้ว)`
+                            : `${starValue} ดาว`
+                        }
+                        title={
+                          takenByOther
+                            ? 'คะแนนนี้ถูกใช้กับคนอื่นในโพยแล้ว'
+                            : `ให้ ${starValue} ดาว`
+                        }
+                        disabled={isClosed || takenByOther}
                         onClick={() => onChangeScore(pick.candidate_id, starValue)}
-                        className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl border text-xs font-bold transition active:scale-95 disabled:opacity-50 ${
-                          active
-                            ? 'border-amber-300 bg-amber-50 text-amber-700 shadow-2xs'
-                            : 'border-slate-200 bg-white text-slate-400 hover:border-amber-200 hover:text-amber-500'
+                        className={`flex min-h-[46px] items-center justify-center gap-1 rounded-xl border text-xs font-bold transition active:scale-95 ${
+                          isSelected
+                            ? 'border-amber-500 bg-amber-400 text-slate-950 shadow-xs'
+                            : takenByOther
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300 line-through'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50 disabled:opacity-50'
                         }`}
                       >
                         <Star
                           className={`h-4 w-4 ${
-                            active
-                              ? 'fill-amber-400 text-amber-500'
-                              : 'text-slate-300'
+                            isSelected
+                              ? 'fill-slate-950 text-slate-950'
+                              : takenByOther
+                                ? 'text-slate-300'
+                                : 'text-amber-400'
                           }`}
                         />
                         <span>{starValue}</span>
@@ -215,7 +245,12 @@ export default function VoteTab({
         <button
           id="btn-save-ballot"
           type="button"
-          disabled={isClosed || saving || (!hasUnsavedChanges && hasSavedVotes)}
+          disabled={
+            isClosed ||
+            saving ||
+            hasUnscoredPick ||
+            (!hasUnsavedChanges && hasSavedVotes)
+          }
           onClick={onSaveBallot}
           className="mt-4 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:bg-indigo-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
         >
@@ -223,9 +258,11 @@ export default function VoteTab({
           <span>
             {saving
               ? 'กำลังบันทึกโพยโหวต...'
-              : !hasUnsavedChanges && hasSavedVotes
-                ? 'บันทึกโพยโหวตแล้ว ✓'
-                : 'บันทึกโพยโหวต'}
+              : hasUnscoredPick
+                ? 'กรุณาเลือกคะแนนให้ครบก่อนบันทึก'
+                : !hasUnsavedChanges && hasSavedVotes
+                  ? 'บันทึกโพยโหวตแล้ว ✓'
+                  : 'บันทึกโพยโหวต'}
           </span>
         </button>
       </section>

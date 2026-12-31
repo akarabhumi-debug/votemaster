@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS public.votes (
   candidate_id uuid NOT NULL REFERENCES public.online_participants(id) ON DELETE CASCADE,
   score int NOT NULL CHECK (score BETWEEN 1 AND 5),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT votes_voter_candidate_unique UNIQUE (voter_id, candidate_id)
+  CONSTRAINT votes_voter_candidate_unique UNIQUE (voter_id, candidate_id),
+  CONSTRAINT votes_voter_score_unique UNIQUE (voter_id, score)
 );
 
 CREATE INDEX IF NOT EXISTS idx_online_participants_last_seen

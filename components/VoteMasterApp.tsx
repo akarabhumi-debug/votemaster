@@ -21,6 +21,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase';
 import type {
   ActiveTab,
   AwardPhase,
+  DraftVotePick,
   RoomSnapshot,
   SessionInfo,
   ToastMessage,
@@ -47,7 +48,7 @@ function readStoredSession(): SessionInfo | null {
   return null;
 }
 
-function areBallotsEqual(a: VotePick[], b: VotePick[]): boolean {
+function areBallotsEqual(a: DraftVotePick[], b: VotePick[]): boolean {
   if (a.length !== b.length) return false;
   const mapA = new Map(a.map((p) => [p.candidate_id, p.score]));
   for (const item of b) {
@@ -68,7 +69,7 @@ export default function VoteMasterApp() {
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('vote');
 
-  const [draftPicks, setDraftPicks] = useState<VotePick[]>([]);
+  const [draftPicks, setDraftPicks] = useState<DraftVotePick[]>([]);
   const [savingBallot, setSavingBallot] = useState(false);
   const [hostBusy, setHostBusy] = useState(false);
 
@@ -455,7 +456,7 @@ export default function VoteMasterApp() {
       if (prev.length >= MAX_PICKS) return prev;
       if (prev.some((p) => p.candidate_id === candidateId)) return prev;
       isDirtyRef.current = true;
-      return [...prev, { candidate_id: candidateId, score: 5 }];
+      return [...prev, { candidate_id: candidateId, score: null }];
     });
   };
 
@@ -470,6 +471,17 @@ export default function VoteMasterApp() {
 
   const handleChangeScore = (candidateId: string, score: number) => {
     if (!snapshot || snapshot.room.status !== 'OPEN') return;
+    const takenByOther = draftPicks.some(
+      (p) => p.candidate_id !== candidateId && p.score === score
+    );
+    if (takenByOther) {
+      notify(
+        `คะแนน ${score} ดาวถูกใช้กับคนอื่นในโพยแล้ว กรุณาเลือกคะแนนอื่น`,
+        'error'
+      );
+      return;
+    }
+
     setDraftPicks((prev) => {
       const next = prev.map((p) =>
         p.candidate_id === candidateId ? { ...p, score } : p
@@ -481,12 +493,32 @@ export default function VoteMasterApp() {
 
   const handleSaveBallot = async () => {
     if (!session || !snapshot) return;
+
+    if (draftPicks.some((p) => p.score === null)) {
+      notify('กรุณาเลือกคะแนน 1–5 ดาวให้ครบทุกคนก่อนบันทึก', 'error');
+      return;
+    }
+
+    const validPicks: VotePick[] = draftPicks.map((p) => ({
+      candidate_id: p.candidate_id,
+      score: p.score as number,
+    }));
+
+    const uniqueScores = new Set(validPicks.map((p) => p.score));
+    if (uniqueScores.size !== validPicks.length) {
+      notify(
+        'ไม่สามารถให้คะแนนเท่ากันในโพยของคุณได้ กรุณาเลือกคะแนนที่ไม่ซ้ำกัน',
+        'error'
+      );
+      return;
+    }
+
     setSavingBallot(true);
     try {
       const res = await fetch('/api/votes', {
         method: 'PUT',
         headers: authHeaders(session),
-        body: JSON.stringify({ picks: draftPicks }),
+        body: JSON.stringify({ picks: validPicks }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -498,9 +530,9 @@ export default function VoteMasterApp() {
 
       isDirtyRef.current = false;
       notify(
-        draftPicks.length === 0
+        validPicks.length === 0
           ? 'ล้างโพยโหวตของคุณเรียบร้อยแล้ว'
-          : `บันทึกโพยโหวต (${draftPicks.length}/3 คน) เรียบร้อยแล้ว`,
+          : `บันทึกโพยโหวต (${validPicks.length}/3 คน) เรียบร้อยแล้ว`,
         'success'
       );
       await fetchRoomSnapshot();

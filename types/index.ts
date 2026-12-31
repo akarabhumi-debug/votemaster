@@ -38,6 +38,11 @@ export interface VotePick {
   score: number;
 }
 
+export interface DraftVotePick {
+  candidate_id: string;
+  score: number | null;
+}
+
 export interface VoterBreakdown {
   voter_id: string;
   voter_name: string;

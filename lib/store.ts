@@ -289,6 +289,9 @@ function mapDbError(message: string): AppError {
   if (message.includes('SELF_VOTE_DISABLED')) {
     return new AppError('ไม่อนุญาตให้โหวตตัวเองในขณะนี้', 400, 'SELF_VOTE_DISABLED');
   }
+  if (message.includes('DUPLICATE_SCORE') || message.includes('votes_voter_score_unique')) {
+    return new AppError('ไม่สามารถให้คะแนนเท่ากันในโพยของคุณได้ กรุณาเลือกคะแนนที่ไม่ซ้ำกัน', 400, 'DUPLICATE_SCORE');
+  }
   if (message.includes('PARTICIPANT_NOT_FOUND')) {
     return new AppError('เซสชันของคุณสิ้นสุดลงแล้ว กรุณาเข้าห้องใหม่', 401, 'SESSION_EXPIRED');
   }
@@ -642,6 +645,7 @@ export async function saveBallot(
   }
 
   const seen = new Set<string>();
+  const usedScores = new Set<number>();
   const sanitized: VotePick[] = [];
   for (const pick of picks) {
     const candidateId = typeof pick.candidate_id === 'string' ? pick.candidate_id.trim() : '';
@@ -654,10 +658,18 @@ export async function saveBallot(
       throw new AppError('ไม่สามารถเลือกผู้เข้าชิงคนเดิมซ้ำได้', 400, 'DUPLICATE_CANDIDATE');
     }
     if (!Number.isInteger(score) || score < 1 || score > 5) {
-      throw new AppError('คะแนนต้องอยู่ระหว่าง 1 ถึง 5 ดาว', 400, 'INVALID_SCORE');
+      throw new AppError('กรุณาเลือกคะแนนระหว่าง 1 ถึง 5 ดาวให้ครบทุกคน', 400, 'INVALID_SCORE');
+    }
+    if (usedScores.has(score)) {
+      throw new AppError(
+        'ไม่สามารถให้คะแนนเท่ากันในโพยของคุณได้ กรุณาเลือกคะแนนที่ไม่ซ้ำกัน',
+        400,
+        'DUPLICATE_SCORE'
+      );
     }
 
     seen.add(candidateId);
+    usedScores.add(score);
     sanitized.push({ candidate_id: candidateId, score });
   }
 

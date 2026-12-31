@@ -87,9 +87,6 @@ export default function LoginGate({ onJoined }: LoginGateProps) {
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
             VoteMaster
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-slate-600">
-            ห้องโหวตสดแบบเรียลไทม์ พร้อมเวทีประกาศรางวัลพร้อมกันทุกหน้าจอ
-          </p>
         </div>
 
         {/* Gate Card */}
@@ -156,7 +153,7 @@ export default function LoginGate({ onJoined }: LoginGateProps) {
                   maxLength={60}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="เช่น ต้น, แพรว, นนท์"
+                  placeholder="กรอกชื่อที่แสดง"
                   className="min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-11 pr-4 text-base font-medium text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
                 />
               </div>

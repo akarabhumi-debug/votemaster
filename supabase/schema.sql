@@ -337,8 +337,12 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
--- 4. Row Level Security (RLS)
+-- 4. Schema & Table Grants + Row Level Security (RLS)
 -- -----------------------------------------------------------------------------
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON TABLE public.room_state, public.online_participants, public.votes TO service_role;
+GRANT SELECT ON TABLE public.room_state, public.online_participants, public.votes TO anon, authenticated;
 
 ALTER TABLE public.room_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.online_participants ENABLE ROW LEVEL SECURITY;

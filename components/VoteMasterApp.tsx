@@ -17,6 +17,7 @@ import LeaderboardTab from '@/components/LeaderboardTab';
 import LoginGate from '@/components/LoginGate';
 import ToastContainer from '@/components/ToastContainer';
 import VoteTab from '@/components/VoteTab';
+import { unlockAudio } from '@/lib/sound';
 import { getSupabaseBrowserClient } from '@/lib/supabase';
 import type {
   ActiveTab,
@@ -92,6 +93,25 @@ export default function VoteMasterApp() {
   useEffect(() => {
     snapshotRef.current = snapshot;
   }, [snapshot]);
+
+  // Pre-unlock Web Audio on first user tap/click so ceremony SFX play reliably on iOS/Android
+  useEffect(() => {
+    const handleGesture = () => {
+      if (unlockAudio()) {
+        window.removeEventListener('pointerdown', handleGesture);
+        window.removeEventListener('touchstart', handleGesture);
+        window.removeEventListener('keydown', handleGesture);
+      }
+    };
+    window.addEventListener('pointerdown', handleGesture, { passive: true });
+    window.addEventListener('touchstart', handleGesture, { passive: true });
+    window.addEventListener('keydown', handleGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleGesture);
+      window.removeEventListener('touchstart', handleGesture);
+      window.removeEventListener('keydown', handleGesture);
+    };
+  }, []);
 
   const notify = useCallback(
     (message: string, type: ToastMessage['type'] = 'info') => {

@@ -14,9 +14,23 @@ import {
   Star,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import ConfettiCanvas from '@/components/ConfettiCanvas';
 import { buildCsvContent, buildSummaryText } from '@/lib/export';
+import {
+  clearScheduledSounds,
+  getAudioMuted,
+  playAudioTestChime,
+  playCountdownTick,
+  playRank1ChampionFanfare,
+  playRank2Reveal,
+  playRank3Reveal,
+  playSummaryChord,
+  setAudioMuted,
+  unlockAudio,
+} from '@/lib/sound';
 import type {
   AwardPhase,
   LeaderboardEntry,
@@ -80,23 +94,68 @@ const RANK_CONFIG: Record<
   },
 };
 
+function SoundToggleButton({
+  muted,
+  onToggle,
+}: {
+  muted: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      id="btn-toggle-ceremony-sound"
+      type="button"
+      onClick={onToggle}
+      aria-label={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
+      className={`fixed right-4 top-4 z-[60] flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold shadow-lg backdrop-blur-md transition active:scale-95 ${
+        muted
+          ? 'border-white/15 bg-slate-900/85 text-slate-300 hover:bg-slate-800'
+          : 'border-amber-400/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+      }`}
+    >
+      {muted ? (
+        <>
+          <VolumeX className="h-4 w-4" />
+          <span>ปิดเสียง</span>
+        </>
+      ) : (
+        <>
+          <Volume2 className="h-4 w-4" />
+          <span>เปิดเสียง</span>
+        </>
+      )}
+    </button>
+  );
+}
+
 function CountdownStage({
   displayTitle,
   isRoomMaster,
   busy,
+  muted,
+  onToggleMute,
   onAdvancePhase,
 }: {
   displayTitle: string;
   isRoomMaster: boolean;
   busy: boolean;
+  muted: boolean;
+  onToggleMute: () => void;
   onAdvancePhase: (nextPhase: AwardPhase) => Promise<void>;
 }) {
   const [countdownNum, setCountdownNum] = useState<number>(3);
   const advancedRef = useRef(false);
 
   useEffect(() => {
-    const t2 = window.setTimeout(() => setCountdownNum(2), 1000);
-    const t1 = window.setTimeout(() => setCountdownNum(1), 2000);
+    playCountdownTick(3);
+    const t2 = window.setTimeout(() => {
+      setCountdownNum(2);
+      playCountdownTick(2);
+    }, 1000);
+    const t1 = window.setTimeout(() => {
+      setCountdownNum(1);
+      playCountdownTick(1);
+    }, 2000);
     const tDone = window.setTimeout(() => {
       if (isRoomMaster && !advancedRef.current) {
         advancedRef.current = true;
@@ -118,6 +177,8 @@ function CountdownStage({
       aria-label="นับถอยหลังประกาศรางวัล"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-slate-950 px-6 text-center text-white"
     >
+      <SoundToggleButton muted={muted} onToggle={onToggleMute} />
+
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.16)_0%,rgba(2,6,23,0)_65%)]"
@@ -171,14 +232,48 @@ export default function AwardStageOverlay({
   onNotify,
 }: AwardStageOverlayProps) {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [muted, setMuted] = useState<boolean>(() => getAudioMuted());
 
   const phase = room.award_phase;
+  const isStageActive = room.status === 'CLOSED' && phase !== 'IDLE';
   const entries: LeaderboardEntry[] = leaderboard.locked
     ? []
     : leaderboard.entries;
   const displayTitle = room.title.trim() || 'VoteMaster';
 
-  if (room.status !== 'CLOSED' || phase === 'IDLE') {
+  // Play phase-specific ceremony sound effects whenever the active stage phase changes
+  useEffect(() => {
+    if (!isStageActive) {
+      clearScheduledSounds();
+      return;
+    }
+
+    if (phase === 'RANK_3') {
+      playRank3Reveal();
+    } else if (phase === 'RANK_2') {
+      playRank2Reveal();
+    } else if (phase === 'RANK_1') {
+      playRank1ChampionFanfare();
+    } else if (phase === 'SUMMARY') {
+      playSummaryChord();
+    }
+
+    return () => {
+      clearScheduledSounds();
+    };
+  }, [isStageActive, phase]);
+
+  const handleToggleMute = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    setAudioMuted(nextMuted);
+    if (!nextMuted) {
+      unlockAudio();
+      playAudioTestChime();
+    }
+  };
+
+  if (!isStageActive) {
     return null;
   }
 
@@ -216,6 +311,8 @@ export default function AwardStageOverlay({
         displayTitle={displayTitle}
         isRoomMaster={isRoomMaster}
         busy={busy}
+        muted={muted}
+        onToggleMute={handleToggleMute}
         onAdvancePhase={onAdvancePhase}
       />
     );
@@ -238,6 +335,8 @@ export default function AwardStageOverlay({
         aria-label={cfg.heading}
         className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-slate-950 text-white"
       >
+        <SoundToggleButton muted={muted} onToggle={handleToggleMute} />
+
         {/* HTML5 Canvas Confetti on Rank 1 Champion reveal */}
         <ConfettiCanvas active={isRank1} />
 
@@ -368,6 +467,8 @@ export default function AwardStageOverlay({
       aria-label="สรุปผลการประกาศรางวัลทั้งหมด"
       className="fixed inset-0 z-50 overflow-y-auto bg-slate-950 text-white"
     >
+      <SoundToggleButton muted={muted} onToggle={handleToggleMute} />
+
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-6 sm:px-5">
         {/* Header */}
         <div className="text-center">

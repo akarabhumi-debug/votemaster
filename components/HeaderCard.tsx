@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { LogOut, Radio, User } from 'lucide-react';
 import type { PublicRoomState } from '@/types';
 
@@ -32,28 +33,38 @@ export default function HeaderCard({
       />
 
       <div className="relative z-10 flex flex-col gap-4">
-        {/* Top Row: Title + Exit Button */}
+        {/* Top Row: App Icon + Title + Exit Button */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-              {displayTitle}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                ออนไลน์ {onlineCount} คน
-              </span>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <Image
+              src="/app-icon.png"
+              alt="VoteMaster"
+              width={48}
+              height={48}
+              priority
+              className="mt-0.5 h-12 w-12 shrink-0 drop-shadow-md"
+            />
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                {displayTitle}
+              </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  ออนไลน์ {onlineCount} คน
+                </span>
 
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
-                  isOpen
-                    ? 'bg-emerald-400/20 text-emerald-100 ring-1 ring-emerald-300/40'
-                    : 'bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/40'
-                }`}
-              >
-                <Radio className="h-3.5 w-3.5" />
-                {isOpen ? 'เปิดโหวตอยู่' : 'ปิดโหวตแล้ว'}
-              </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                    isOpen
+                      ? 'bg-emerald-400/20 text-emerald-100 ring-1 ring-emerald-300/40'
+                      : 'bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/40'
+                  }`}
+                >
+                  <Radio className="h-3.5 w-3.5" />
+                  {isOpen ? 'เปิดโหวตอยู่' : 'ปิดโหวตแล้ว'}
+                </span>
+              </div>
             </div>
           </div>
 

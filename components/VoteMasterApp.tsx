@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import {
   useCallback,
   useEffect,
@@ -707,8 +708,15 @@ export default function VoteMasterApp() {
 
   if (!hydrated) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-slate-50">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-slate-50">
+        <Image
+          src="/app-icon.png"
+          alt="VoteMaster"
+          width={64}
+          height={64}
+          priority
+          className="h-16 w-16 animate-pulse drop-shadow-md"
+        />
       </div>
     );
   }
@@ -726,7 +734,14 @@ export default function VoteMasterApp() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-slate-50 px-4">
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+        <Image
+          src="/app-icon.png"
+          alt="VoteMaster"
+          width={64}
+          height={64}
+          priority
+          className="h-16 w-16 animate-pulse drop-shadow-md"
+        />
         <p className="text-sm font-semibold text-slate-600">
           กำลังเชื่อมต่อห้องโหวตแบบเรียลไทม์...
         </p>

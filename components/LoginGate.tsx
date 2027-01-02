@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
@@ -7,7 +8,6 @@ import {
   KeyRound,
   Lock,
   ShieldCheck,
-  Sparkles,
   User,
   Users,
 } from 'lucide-react';
@@ -81,9 +81,14 @@ export default function LoginGate({ onJoined }: LoginGateProps) {
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3.5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/25">
-            <Sparkles className="h-8 w-8" />
-          </div>
+          <Image
+            src="/app-icon.png"
+            alt="VoteMaster"
+            width={88}
+            height={88}
+            priority
+            className="mx-auto mb-3.5 h-[88px] w-[88px] drop-shadow-lg"
+          />
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
             VoteMaster
           </h1>
